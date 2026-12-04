@@ -4,6 +4,8 @@ Web statis untuk bagian Purchasing dan Accounting PT Prosperitas Nusatama Jaya:
 menghitung ongkos pengiriman dan HPP akhir (*landed cost*) barang, lalu
 membandingkan **Kapal Cepat** dan **Loose Cargo**.
 
+Online: https://itprosperitasnusatama-pnj.github.io/pnj-costing/
+
 Dibangun dari *Spesifikasi Kalkulator Ongkir HPP PNJ*. Tidak butuh server:
 cukup GitHub Pages (atau buka lewat web server apa pun).
 
