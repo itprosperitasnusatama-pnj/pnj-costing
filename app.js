@@ -123,6 +123,13 @@
 
   function tampilkanTarif() {
     var t = state.tarif;
+    var standarPersen = H.formatAngka(t.asuransi.persen.times(100), 4).replace(/,?0+$/, '');
+    $('as-persen').placeholder = standarPersen;
+    $('as-flat').placeholder = H.formatInput(t.asuransi.flat);
+    $('lbl-as-flat').textContent = t.asuransi.mode === 'minimum'
+      ? 'Asuransi minimal'
+      : 'Jika invoice < ' + H.formatRp(t.asuransi.batas).replace(/\.000\.000$/, ' jt');
+    $('as-hint').textContent = 'Kosongkan untuk memakai tarif standar (' + standarPersen + '%, ' + H.formatRp(t.asuransi.flat) + ').';
     $('tarif-berlaku').textContent = t.berlakuMulai ? 'berlaku ' + tanggalIso(t.berlakuMulai) : '';
     var baris = t.metode.map(function (m) {
       return '<tr><td>' + esc(m.label) + '</td><td>' + H.formatRp(m.tarifPerM3) + ' / m³</td><td>' + H.formatRp(m.biayaDokumen) + '</td></tr>';
@@ -274,6 +281,7 @@
       produk: semuaProdukEl().map(dataProduk),
       kubikasi: dataKubikasi(),
       alokasi: alokasi ? alokasi.value : 'kubikasi',
+      asuransi: { persen: $('as-persen').value, flat: $('as-flat').value },
       pembulatan: {
         aktif: $('bulat-aktif').checked,
         kelipatan: $('bulat-kelipatan').value,
@@ -290,6 +298,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (inp) { inp.value = k[inp.dataset.k] || ''; });
     var r = document.querySelector('input[name="alokasi"][value="' + (input.alokasi === 'invoice' ? 'invoice' : 'kubikasi') + '"]');
     if (r) r.checked = true;
+    var as = input.asuransi || {};
+    $('as-persen').value = as.persen || '';
+    $('as-flat').value = as.flat || '';
     var b = input.pembulatan || {};
     $('bulat-aktif').checked = !!b.aktif;
     $('bulat-kelipatan').value = b.kelipatan || '';
@@ -330,7 +341,7 @@
     var pertama = null;
     galat.forEach(function (g) {
       var inp = null;
-      if (g.field && g.field.indexOf('bulat-') === 0) {
+      if (g.field && (g.field.indexOf('bulat-') === 0 || g.field.indexOf('as-') === 0)) {
         inp = $(g.field);
       } else if (state.mode === 'kubikasi') {
         inp = document.querySelector('[data-k="' + g.field + '"]');

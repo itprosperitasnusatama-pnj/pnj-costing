@@ -393,7 +393,9 @@
         perbandingan: bandingkan(metode, function (m) { return m.total; }),
         lengkap: { asuransi: true, hpp: true },
         pesan: [],
-        keteranganAsuransi: keteranganAsuransi(tarif.asuransi)
+        keteranganAsuransi: keteranganAsuransi(tarif.asuransi) + (tarif.asuransiDiubah ? " (diisi manual, berbeda dari tarif standar)" : ""),
+        asuransiPersen: tarif.asuransi.persen,
+        asuransiDiubah: !!tarif.asuransiDiubah
       }
     };
   }
@@ -501,7 +503,9 @@
         dasarPerbandingan: adaTotal ? 'total' : 'subtotal',
         lengkap: { asuransi: adaTotal, hpp: bisaHpp && adaTotal },
         pesan: pesan,
-        keteranganAsuransi: keteranganAsuransi(tarif.asuransi)
+        keteranganAsuransi: keteranganAsuransi(tarif.asuransi) + (tarif.asuransiDiubah ? " (diisi manual, berbeda dari tarif standar)" : ""),
+        asuransiPersen: tarif.asuransi.persen,
+        asuransiDiubah: !!tarif.asuransiDiubah
       }
     };
   }
@@ -520,7 +524,37 @@
   function hitung(input, tarif) {
     if (!tarif || !tarif.metode) throw new Error('Tarif belum disiapkan (panggil siapkanTarif).');
     input = input || {};
-    return input.mode === 'kubikasi' ? hitungKubikasi(input, tarif) : hitungDetail(input, tarif);
+    var ubah = terapkanAsuransiInput(input.asuransi, tarif);
+    if (ubah.galat.length) return { galat: ubah.galat };
+    return input.mode === 'kubikasi' ? hitungKubikasi(input, ubah.tarif) : hitungDetail(input, ubah.tarif);
+  }
+
+  /**
+   * Asuransi yang diisi pengguna di halaman (opsional) menimpa tarif.json
+   * untuk perhitungan ini saja.
+   *   persen: dalam persen, mis. "0,15" = 0,15%
+   *   flat  : Rupiah untuk invoice di bawah batas (atau minimal, sesuai mode)
+   */
+  function terapkanAsuransiInput(a, tarif) {
+    var galat = [];
+    if (!a) return { tarif: tarif, galat: galat };
+    var p = validasiAngka(a.persen, { label: 'Persen asuransi', aturan: 'nonnegatif' }, false);
+    var f = validasiAngka(a.flat, { label: 'Asuransi minimal', aturan: 'nonnegatif' }, false);
+    if (p.pesan) galat.push({ field: 'as-persen', pesan: p.pesan });
+    else if (p.nilai !== null && p.nilai.gt(100)) galat.push({ field: 'as-persen', pesan: 'Persen asuransi tidak boleh lebih dari 100' });
+    if (f.pesan) galat.push({ field: 'as-flat', pesan: f.pesan });
+    if (galat.length || (p.nilai === null && f.nilai === null)) return { tarif: tarif, galat: galat };
+    var as = {
+      persen: p.nilai !== null ? p.nilai.div(SERATUS) : tarif.asuransi.persen,
+      batas: tarif.asuransi.batas,
+      flat: f.nilai !== null ? f.nilai : tarif.asuransi.flat,
+      mode: tarif.asuransi.mode
+    };
+    var salinan = {};
+    Object.keys(tarif).forEach(function (k) { salinan[k] = tarif[k]; });
+    salinan.asuransi = as;
+    salinan.asuransiDiubah = !as.persen.eq(tarif.asuransi.persen) || !as.flat.eq(tarif.asuransi.flat);
+    return { tarif: salinan, galat: galat };
   }
 
   /* ------------------------------------------------------------------ */

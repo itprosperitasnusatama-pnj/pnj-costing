@@ -23,6 +23,7 @@ cukup GitHub Pages (atau buka lewat web server apa pun).
   muncul jika nilai invoice diisi; HPP muncul jika jumlah CTN, isi per CTN dan
   modal per CTN diisi. Halaman menyebut data apa yang masih kurang.
 - Input angka format Indonesia (`1.054.000`, `29,5`) maupun biasa (`1054000`, `29.5`).
+- **Asuransi bisa diisi di halaman** (persen dan nominal di bawah batas). Kosong = tarif standar dari `tarif.json`; hasil diberi catatan jika berbeda dari standar.
 - Opsi **pembulatan kubikasi ke atas** (kelipatan dan/atau minimal m³).
 - **Ekspor Excel**, **PDF / cetak** (A4), dan **riwayat simulasi** (disimpan di browser).
 - Perhitungan memakai `decimal.js`; pembulatan hanya saat ditampilkan

@@ -284,5 +284,21 @@ bagian('Ovomaltine: 500 dibayar + 25 bonus, kubikasi dari invoice 315 CTN = 2,95
   cek('tidak ada peringatan selisih bila sama setelah dibulatkan', rs.hasil.pesan.filter(function (x) { return /berbeda/.test(x); }).length, 0);
 })();
 
+/* ---------------- Asuransi diisi manual ---------------- */
+bagian('Asuransi diisi manual di halaman');
+(function () {
+  var dasar = Object.assign({}, produkDasar, { ctn: '100' });
+  var r = H.hitung({ mode: 'detail', produk: [dasar], asuransi: { persen: '0,2', flat: '' } }, tarif);
+  cek('0,2% x 105,4 juta', rp(metode(r.hasil, 'loose_cargo').asuransi), 'Rp210.800');
+  cek('ditandai diubah', r.hasil.asuransiDiubah, true);
+  var r2 = H.hitung({ mode: 'detail', produk: [produkDasar], asuransi: { persen: '', flat: '150.000' } }, tarif);
+  cek('flat diganti 150.000', rp(metode(r2.hasil, 'loose_cargo').asuransi), 'Rp150.000');
+  var r3 = H.hitung({ mode: 'detail', produk: [produkDasar], asuransi: { persen: '0,15', flat: '100.000' } }, tarif);
+  cek('sama dengan standar tidak ditandai', r3.hasil.asuransiDiubah, false);
+  cek('kosong = standar', rp(metode(H.hitung({ mode: 'detail', produk: [produkDasar], asuransi: { persen: '', flat: '' } }, tarif).hasil, 'loose_cargo').total), 'Rp1.320.310');
+  cek('persen > 100 ditolak', H.hitung({ mode: 'detail', produk: [produkDasar], asuransi: { persen: '150' } }, tarif).galat[0].pesan, 'Persen asuransi tidak boleh lebih dari 100');
+  cek('persen huruf ditolak', H.hitung({ mode: 'kubikasi', kubikasi: { total: '1' }, asuransi: { persen: 'x' } }, tarif).galat[0].field, 'as-persen');
+})();
+
 console.log('\n' + lulus + ' lulus, ' + gagal.length + ' gagal.');
 process.exit(gagal.length ? 1 : 0);
