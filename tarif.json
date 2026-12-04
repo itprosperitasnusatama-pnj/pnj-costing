@@ -1,0 +1,29 @@
+{
+  "versi": 1,
+  "berlaku_mulai": "2026-12-04",
+  "catatan": "Tarif sesuai Spesifikasi Kalkulator Ongkir HPP PNJ. Ubah angka di sini saja, lalu tambahkan baris di 'riwayat'.",
+  "metode": {
+    "kapal_cepat": {
+      "label": "Kapal Cepat",
+      "tarif_per_m3": 1300000,
+      "biaya_dokumen": 700000
+    },
+    "loose_cargo": {
+      "label": "Loose Cargo",
+      "tarif_per_m3": 620000,
+      "biaya_dokumen": 600000
+    }
+  },
+  "asuransi": {
+    "persen": 0.0015,
+    "batas_invoice": 100000000,
+    "biaya_flat_di_bawah_batas": 100000,
+    "mode": "flat_di_bawah_batas"
+  },
+  "riwayat": [
+    {
+      "berlaku_mulai": "2026-12-04",
+      "keterangan": "Tarif awal: Kapal Cepat Rp1.300.000/m³ + dokumen Rp700.000; Loose Cargo Rp620.000/m³ + dokumen Rp600.000; asuransi 0,15% (Rp100.000 jika invoice < Rp100 juta)."
+    }
+  ]
+}

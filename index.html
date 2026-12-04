@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="robots" content="noindex,nofollow">
+<title>PNJ Costing</title>
+<meta name="description" content="Kalkulator ongkos pengiriman dan HPP akhir: Kapal Cepat vs Loose Cargo.">
+<link rel="icon" type="image/png" href="logo-mark.png">
+<link rel="apple-touch-icon" href="logo-full.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+:root{
+  --brand:#10638F; --brand-strong:#0B4A6B; --brand-ink:#2B5D85; --brand-soft:#F1F6F9; --on-brand:#FFFFFF;
+  --bg:#FBFCFD; --surface:#FFFFFF; --surface-2:#F5F7F9; --fg:#14212C; --muted:#56656F; --line:#D5E0E7;
+  --ok:#17744A; --ok-soft:#E2F3EA; --err:#B3261E; --err-soft:#FBE9E7; --warn:#87570A; --warn-soft:#FCF1D9;
+  --font-display:"Montserrat","Segoe UI",system-ui,sans-serif;
+  --font-ui:"Plus Jakarta Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --grid:rgba(16,99,143,.045);
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:32px 32px;color:var(--fg);font-family:var(--font-ui);font-size:16px;line-height:1.5;-webkit-tap-highlight-color:transparent}
+.inner{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--font-display);color:var(--fg);line-height:1.25}
+.muted{color:var(--muted)}
+.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+
+/* Header */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar .inner{display:flex;align-items:center;gap:12px;padding-block:10px}
+.logo{width:34px;height:auto;flex:none}
+.wordmark{line-height:1.1;min-width:0}
+.wordmark b{display:block;font-family:var(--font-display);font-weight:600;font-size:17px;letter-spacing:.04em;color:var(--brand-ink)}
+.wordmark span{display:block;font-family:var(--font-display);font-weight:600;font-size:9.5px;letter-spacing:.34em;color:var(--brand-ink);margin-top:3px}
+.app-name{margin-left:auto;font-weight:700;font-size:13px;color:var(--brand);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
+
+main{padding-block:20px 56px}
+.intro h1{font-size:24px;margin:6px 0 4px}
+.intro p{color:var(--muted);max-width:640px}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--brand)}
+
+/* Tombol & input */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid var(--brand);background:var(--brand);color:var(--on-brand);border-radius:10px;padding:9px 16px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--brand-strong);border-color:var(--brand-strong)}
+.btn.ghost{background:var(--surface);color:var(--brand)}
+.btn.ghost:hover{background:var(--brand-soft)}
+.btn.danger{background:var(--surface);color:var(--err);border-color:var(--line)}
+.btn.danger:hover{background:var(--err-soft);border-color:var(--err)}
+.btn.small{min-height:36px;padding:5px 12px;font-size:13px;font-weight:600}
+.btn svg{width:18px;height:18px;flex:none}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.tab:focus-visible,summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+input[type=text],select{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:var(--surface);color:var(--fg);min-width:0}
+input.num{font-family:var(--font-mono)}
+input[aria-invalid=true]{border-color:var(--err);background:var(--err-soft)}
+.lbl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.lbl small{font-weight:500}
+.ferr{display:block;color:var(--err);font-size:12.5px;font-weight:600;margin-top:3px}
+.field{min-width:0}
+.unit{position:relative}
+.unit input{padding-right:52px}
+.unit i{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;font-weight:600;color:var(--muted);pointer-events:none}
+.unit.pre input{padding-left:38px;padding-right:12px}
+.unit.pre i{left:12px;right:auto}
+
+/* Kartu */
+.card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 18px 40px -28px rgba(16,99,143,.35)}
+.card + .card{margin-top:16px}
+.card h2{font-size:18px}
+.card-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.card-head h2{margin-right:auto}
+
+.layout{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:20px;align-items:start;margin-top:18px}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+/* Tab mode */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;margin-bottom:16px}
+.tab{min-height:40px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer;padding:6px 8px}
+.tab[aria-selected=true]{background:var(--surface);color:var(--brand);box-shadow:0 1px 3px rgba(20,33,44,.12)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.full{grid-column:1/-1}
+@media (max-width:360px){.grid3{grid-template-columns:1fr}}
+
+.produk{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--surface)}
+.produk-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.produk-head b{font-size:14px;color:var(--brand);margin-right:auto}
+.produk .kubik-info{margin-top:10px;font-size:13px;color:var(--muted)}
+.hint{font-size:13px;color:var(--muted);margin-top:6px}
+
+.opsi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px}
+.opsi legend{font-weight:700;font-size:13.5px;color:var(--brand);padding:0 6px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
+.check input{width:20px;height:20px;margin-top:1px;accent-color:var(--brand);flex:none}
+.opsi .grid2{margin-top:10px}
+.radio-row{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px;font-size:14px}
+.radio-row label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.radio-row input{accent-color:var(--brand);width:18px;height:18px}
+
+.aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.aksi .btn.utama{flex:1 1 160px}
+
+.galat-box{background:var(--err-soft);border:1px solid #F1C6C1;color:var(--err);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px}
+.galat-box ul{margin:6px 0 0;padding-left:18px}
+.info-box{background:var(--warn-soft);border:1px solid #EFD9A6;color:var(--warn);border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:14px}
+.info-box ul{margin:0;padding-left:18px}
+
+/* Hasil */
+.kosong{text-align:center;padding:40px 16px;color:var(--muted)}
+.kosong svg{width:44px;height:44px;color:var(--brand);opacity:.6}
+.kosong b{display:block;color:var(--fg);font-size:16px;margin:8px 0 4px}
+
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media (max-width:560px){.verdict{grid-template-columns:1fr}}
+.stat{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface-2);min-width:0}
+.stat small{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stat b{display:block;font-size:19px;margin-top:2px;font-family:var(--font-mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat.win{background:var(--ok-soft);border-color:#B5DEC8}
+.stat.win b{color:var(--ok);font-family:var(--font-display)}
+
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:150px}
+thead th{background:var(--brand);color:var(--on-brand);font-weight:700;font-size:13px;position:sticky;top:0}
+thead th .tag{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;background:var(--ok-soft);color:var(--ok);border-radius:999px;padding:1px 7px;vertical-align:middle}
+tbody td{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+tbody td:first-child{font-family:var(--font-ui)}
+tbody tr:last-child td{border-bottom:0}
+tr.tebal td{font-weight:700;background:var(--brand-soft)}
+tr.sub td{background:var(--surface-2);font-family:var(--font-ui);font-weight:700;color:var(--brand);font-size:13px;text-align:left}
+td.murah{color:var(--ok)}
+.catatan{margin-top:12px;font-size:13px;color:var(--muted)}
+.catatan li{margin-top:2px}
+.catatan ul{padding-left:18px}
+@media (max-width:560px){
+  .card{padding:16px 14px}
+  th,td{padding:8px 7px;font-size:12.5px}
+  th:first-child,td:first-child{min-width:104px}
+  thead th .tag{display:block;margin:2px 0 0;width:max-content;margin-left:auto}
+}
+h3.sub-judul{font-size:15px;margin:20px 0 8px;color:var(--brand-ink)}
+
+/* Riwayat & tarif */
+details.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-top:16px}
+details.panel summary{cursor:pointer;list-style:none;padding:14px 18px;font-weight:700;display:flex;align-items:center;gap:8px}
+details.panel summary::-webkit-details-marker{display:none}
+details.panel summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
+details.panel[open] summary::after{transform:rotate(-135deg)}
+details.panel .isi{padding:0 18px 18px}
+.badge{font-size:12px;font-weight:700;background:var(--brand-soft);color:var(--brand);border-radius:999px;padding:1px 8px}
+.riwayat-list{list-style:none;padding:0}
+.riwayat-list li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0}
+.riwayat-list li:first-child{border-top:0}
+.riwayat-list .r-info{flex:1 1 200px;min-width:0}
+.riwayat-list .r-info b{display:block;font-size:14px;overflow-wrap:anywhere}
+.riwayat-list .r-info span{font-size:12.5px;color:var(--muted)}
+
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:calc(100vw - 32px)}
+.banner{background:var(--warn-soft);border:1px solid #EFD9A6;color:var(--warn);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:14px}
+footer{color:var(--muted);font-size:12.5px;text-align:center;padding:0 16px 32px}
+
+.print-only{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;font-size:11pt}
+  .bar,.input-col,.no-print,details.panel,footer,.toast,.banner{display:none!important}
+  .print-only{display:block}
+  .layout{display:block;margin:0}
+  .card{box-shadow:none;border:0;padding:0}
+  .tbl-wrap{overflow:visible;border:1px solid #999}
+  thead th{background:#10638F!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr.tebal td,.stat.win,tr.sub td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  th,td{padding:5px 8px;font-size:9.5pt}
+  .print-head{display:flex;align-items:center;gap:12px;border-bottom:2px solid #10638F;padding-bottom:8px;margin-bottom:12px}
+  .print-head img{width:30px}
+  .print-head h1{font-size:15pt}
+  .print-input{font-size:9.5pt;margin-bottom:10px}
+  .print-input td,.print-input th{text-align:left;padding:3px 6px}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="inner">
+    <img class="logo" src="logo-mark.png" alt="">
+    <div class="wordmark"><b>PROSPERITAS</b><span>NUSATAMA JAYA</span></div>
+    <div class="app-name">PNJ Costing</div>
+  </div>
+</header>
+
+<main class="inner">
+  <section class="intro no-print">
+    <span class="eyebrow">Kalkulator Ongkir &amp; HPP</span>
+    <h1>Kapal Cepat atau Loose Cargo?</h1>
+    <p>Isi data barang, lalu lihat ongkos pengiriman, HPP akhir per CTN dan per PCS, dan metode yang paling hemat.</p>
+    <div class="banner" id="banner-tarif" hidden></div>
+  </section>
+
+  <div class="print-only">
+    <div class="print-head">
+      <img src="logo-mark.png" alt="">
+      <div><h1>Perbandingan Ongkir &amp; HPP</h1><div id="print-tanggal" class="muted"></div></div>
+    </div>
+    <div id="print-input" class="print-input"></div>
+  </div>
+
+  <div class="layout">
+    <!-- Kolom input -->
+    <section class="card input-col" aria-labelledby="judul-input">
+      <div class="card-head"><h2 id="judul-input">Data barang</h2></div>
+
+      <div class="tabs" role="tablist" aria-label="Cara input">
+        <button class="tab" role="tab" id="tab-detail" aria-selected="true" aria-controls="panel-detail" data-mode="detail" type="button">Detail produk</button>
+        <button class="tab" role="tab" id="tab-kubikasi" aria-selected="false" aria-controls="panel-kubikasi" data-mode="kubikasi" type="button">Total kubikasi saja</button>
+      </div>
+
+      <form id="form" novalidate autocomplete="off">
+        <div id="panel-detail" role="tabpanel" aria-labelledby="tab-detail">
+          <div id="daftar-produk"></div>
+          <button type="button" class="btn ghost small" id="btn-tambah">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Tambah produk
+          </button>
+          <fieldset class="opsi" id="opsi-alokasi" hidden>
+            <legend>Dasar alokasi biaya</legend>
+            <p class="hint" style="margin-top:0">Ongkos per m³ dibagi menurut kubikasi tiap produk. Biaya dokumen dan asuransi dibagi menurut:</p>
+            <div class="radio-row">
+              <label><input type="radio" name="alokasi" value="kubikasi" checked> Kubikasi</label>
+              <label><input type="radio" name="alokasi" value="invoice"> Nilai invoice</label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div id="panel-kubikasi" role="tabpanel" aria-labelledby="tab-kubikasi" hidden>
+          <div class="grid2">
+            <div class="field full">
+              <label class="lbl" for="k-total">Total kubikasi <small>(wajib)</small></label>
+              <div class="unit"><input type="text" class="num" id="k-total" data-k="total" inputmode="decimal" placeholder="1,5"><i>m³</i></div>
+            </div>
+            <div class="field full">
+              <label class="lbl" for="k-invoice">Nilai invoice <small>(untuk asuransi)</small></label>
+              <div class="unit pre"><i>Rp</i><input type="text" class="num" id="k-invoice" data-k="invoice" inputmode="decimal" placeholder="opsional"></div>
+            </div>
+            <div class="field full">
+              <label class="lbl" for="k-nama">Nama produk <small>(opsional)</small></label>
+              <input type="text" id="k-nama" data-k="nama" placeholder="opsional">
+            </div>
+            <div class="field">
+              <label class="lbl" for="k-ctn">Jumlah CTN</label>
+              <div class="unit"><input type="text" class="num" id="k-ctn" data-k="ctn" inputmode="numeric" placeholder="opsional"><i>CTN</i></div>
+            </div>
+            <div class="field">
+              <label class="lbl" for="k-isi">Isi per CTN</label>
+              <div class="unit"><input type="text" class="num" id="k-isi" data-k="isi" inputmode="numeric" placeholder="opsional"><i>PCS</i></div>
+            </div>
+            <div class="field full">
+              <label class="lbl" for="k-modal">Modal per CTN</label>
+              <div class="unit pre"><i>Rp</i><input type="text" class="num" id="k-modal" data-k="modal" inputmode="decimal" placeholder="opsional"></div>
+            </div>
+          </div>
+          <p class="hint">Ongkos dan biaya dokumen langsung dihitung. Asuransi butuh nilai invoice; HPP butuh jumlah CTN, isi per CTN dan modal per CTN.</p>
+        </div>
+
+        <fieldset class="opsi">
+          <legend>Opsi</legend>
+          <label class="check"><input type="checkbox" id="bulat-aktif"> <span>Bulatkan kubikasi ke atas <span class="muted">(jika forwarder menerapkan)</span></span></label>
+          <div class="grid2" id="bulat-isi" hidden>
+            <div class="field">
+              <label class="lbl" for="bulat-kelipatan">Kelipatan</label>
+              <div class="unit"><input type="text" class="num" id="bulat-kelipatan" inputmode="decimal" placeholder="0,1"><i>m³</i></div>
+            </div>
+            <div class="field">
+              <label class="lbl" for="bulat-minimal">Minimal</label>
+              <div class="unit"><input type="text" class="num" id="bulat-minimal" inputmode="decimal" placeholder="1"><i>m³</i></div>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="galat-box" id="galat-box" role="alert" hidden></div>
+
+        <div class="aksi">
+          <button type="submit" class="btn utama" id="btn-hitung">Hitung</button>
+          <button type="button" class="btn ghost" id="btn-contoh">Isi contoh</button>
+          <button type="button" class="btn danger" id="btn-reset">Kosongkan</button>
+        </div>
+        <p class="hint">Angka boleh ditulis 1.054.000 atau 1054000; desimal pakai koma (29,5) atau titik (29.5).</p>
+      </form>
+    </section>
+
+    <!-- Kolom hasil -->
+    <section class="card" id="kartu-hasil" aria-labelledby="judul-hasil" aria-live="polite">
+      <div class="card-head">
+        <h2 id="judul-hasil">Hasil perbandingan</h2>
+        <div class="no-print" id="aksi-hasil" hidden style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn ghost small" id="btn-simpan">Simpan</button>
+          <button type="button" class="btn ghost small" id="btn-excel">Excel</button>
+          <button type="button" class="btn ghost small" id="btn-cetak">PDF / Cetak</button>
+        </div>
+      </div>
+      <div id="hasil">
+        <div class="kosong">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h13l3-5h2"/><path d="M3 17l1 3h14"/><rect x="6" y="9" width="5" height="5" rx="1"/><rect x="11" y="6" width="5" height="8" rx="1"/></svg>
+          <b>Belum ada hasil</b>
+          Isi data barang lalu tekan <b style="display:inline">Hitung</b>, atau coba <b style="display:inline">Isi contoh</b>.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <details class="panel" id="panel-riwayat">
+    <summary>Riwayat simulasi <span class="badge" id="jumlah-riwayat">0</span></summary>
+    <div class="isi">
+      <p class="hint" style="margin-top:0">Tersimpan di browser ini saja (maksimal 30 simulasi terakhir).</p>
+      <ul class="riwayat-list" id="riwayat-list"></ul>
+    </div>
+  </details>
+
+  <details class="panel" id="panel-tarif">
+    <summary>Tarif yang dipakai <span class="badge" id="tarif-berlaku"></span></summary>
+    <div class="isi" id="tarif-isi"></div>
+  </details>
+</main>
+
+<footer>PNJ Costing · Help Desk IT Prosperitas · Hasil adalah estimasi berdasarkan tarif yang berlaku.</footer>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="vendor/decimal.js"></script>
+<script src="hitung.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
