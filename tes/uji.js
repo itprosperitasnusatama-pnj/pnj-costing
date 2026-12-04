@@ -241,5 +241,48 @@ bagian('Banyak produk');
   cek('galat diberi nomor produk', rg.galat[0].pesan, 'Produk 2: Jumlah CTN harus lebih dari 0');
 })();
 
+/* ---------------- Kasus nyata: Ovomaltine ---------------- */
+bagian('Ovomaltine 680 gr: 500 CTN, ukuran karton');
+(function () {
+  var r = H.hitung({ mode: 'detail', produk: [{ nama: 'Ovomaltine 680 gr', ctn: '500', isi: '6', panjang: '42', lebar: '27', tinggi: '16', modal: '786.600' }] }, tarif);
+  var h = r.hasil, kc = metode(h, 'kapal_cepat'), lc = metode(h, 'loose_cargo');
+  cek('kubikasi', m3(h.kubikAktual), '9,0720 m³');
+  cek('asuransi', rp(lc.asuransi), 'Rp589.950');
+  cek('LC total', rp(lc.total), 'Rp6.814.590');
+  cek('KC total', rp(kc.total), 'Rp13.083.550');
+  cek('LC HPP/PCS', rp(lc.produk[0].hppPcs), 'Rp133.372');
+  cek('selisih', rp(h.perbandingan.selisih), 'Rp6.268.960');
+})();
+
+bagian('Ovomaltine: 500 dibayar + 25 bonus, kubikasi dari invoice 315 CTN = 2,95 m³');
+(function () {
+  var r = H.hitung({ mode: 'detail', produk: [{ nama: 'Ovomaltine 680 gr', ctn: '500', bonus: '25', isi: '6',
+    sumberKubik: 'referensi', refCtn: '315', refM3: '2,95', modal: '786.600' }] }, tarif);
+  cek('tanpa galat', r.galat.length, 0);
+  var h = r.hasil, kc = metode(h, 'kapal_cepat'), lc = metode(h, 'loose_cargo'), p = h.produk[0];
+  cek('total CTN termasuk bonus', n(h.totalCtn), '525');
+  cek('total bonus', n(h.totalBonus), '25');
+  cek('total PCS', n(h.totalPcs), '3.150');
+  cek('kubikasi per CTN', p.kubikCtn.toFixed(10), new H.Decimal('2.95').div(315).toFixed(10));
+  cek('kubikasi 525 CTN', m3(h.kubikAktual), '4,9167 m³');
+  cek('invoice hanya CTN dibayar', rp(h.totalInvoice), 'Rp393.300.000');
+  cek('harga beli per CTN', rp(p.hargaBeliCtn), 'Rp786.600');
+  cek('modal efektif per CTN', rp(p.modalCtn), 'Rp749.143');
+  cek('LC ongkos', rp(lc.ongkos), 'Rp3.048.333');
+  cek('LC total', rp(lc.total), 'Rp4.238.283');
+  cek('KC total', rp(kc.total), 'Rp7.681.617');
+  cek('LC HPP/CTN', rp(lc.produk[0].hppCtn), 'Rp757.216');
+  cek('LC HPP/PCS', rp(lc.produk[0].hppPcs), 'Rp126.203');
+  cek('KC HPP/PCS', rp(kc.produk[0].hppPcs), 'Rp127.296');
+  cek('LC kenaikan', pct(lc.kenaikan), '1,08%');
+  var rk = H.hitung({ mode: 'kubikasi', kubikasi: { total: H.formatInput(h.kubikAktual), ctn: '500', bonus: '25', isi: '6', modal: '786600' } }, tarif);
+  cek('mode kubikasi + bonus: LC HPP/PCS', rp(metode(rk.hasil, 'loose_cargo').hppPcs), 'Rp126.203');
+  cek('mode kubikasi + bonus: invoice', rp(rk.hasil.totalInvoice), 'Rp393.300.000');
+  var rg = H.hitung({ mode: 'detail', produk: [{ nama: 'X', ctn: '5', bonus: '-1', isi: '6', sumberKubik: 'referensi', refCtn: '', refM3: '1', modal: '1' }] }, tarif);
+  cek('referensi kosong ditolak', rg.galat.map(function (g) { return g.pesan; }).join('|'), 'Jumlah CTN referensi wajib diisi|CTN bonus tidak boleh negatif');
+  var rs = H.hitung({ mode: 'kubikasi', kubikasi: { total: '1', invoice: '393.300.000', ctn: '525', modal: '749142,857142857142857142857' } }, tarif);
+  cek('tidak ada peringatan selisih bila sama setelah dibulatkan', rs.hasil.pesan.filter(function (x) { return /berbeda/.test(x); }).length, 0);
+})();
+
 console.log('\n' + lulus + ' lulus, ' + gagal.length + ' gagal.');
 process.exit(gagal.length ? 1 : 0);

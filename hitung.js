@@ -118,11 +118,25 @@
   var FIELD_PRODUK = [
     { kunci: 'ctn', label: 'Jumlah CTN', bulat: true, aturan: 'positif' },
     { kunci: 'isi', label: 'Isi per CTN', bulat: true, aturan: 'positif' },
-    { kunci: 'panjang', label: 'Panjang karton', bulat: false, aturan: 'positif' },
-    { kunci: 'lebar', label: 'Lebar karton', bulat: false, aturan: 'positif' },
-    { kunci: 'tinggi', label: 'Tinggi karton', bulat: false, aturan: 'positif' },
+    { kunci: 'panjang', label: 'Panjang karton', bulat: false, aturan: 'positif', sumber: 'dimensi' },
+    { kunci: 'lebar', label: 'Lebar karton', bulat: false, aturan: 'positif', sumber: 'dimensi' },
+    { kunci: 'tinggi', label: 'Tinggi karton', bulat: false, aturan: 'positif', sumber: 'dimensi' },
+    { kunci: 'refCtn', label: 'Jumlah CTN referensi', bulat: true, aturan: 'positif', sumber: 'referensi' },
+    { kunci: 'refM3', label: 'Kubikasi referensi', bulat: false, aturan: 'positif', sumber: 'referensi' },
     { kunci: 'modal', label: 'Modal per CTN', bulat: false, aturan: 'nonnegatif' }
   ];
+
+  // CTN bonus (gratis, mis. promo beli 20 gratis 1): ikut dikirim, tidak ikut invoice.
+  var FIELD_BONUS = { kunci: 'bonus', label: 'CTN bonus', bulat: true, aturan: 'nonnegatif' };
+
+  /**
+   * Modal efektif per CTN bila ada CTN bonus:
+   * (modal per CTN × CTN dibayar) ÷ (CTN dibayar + CTN bonus).
+   */
+  function modalEfektif(modal, ctnBayar, bonus) {
+    if (bonus.isZero()) return modal;
+    return modal.times(ctnBayar).div(ctnBayar.plus(bonus));
+  }
 
   /**
    * Validasi satu field angka.
@@ -275,32 +289,46 @@
       var awalan = banyak ? 'Produk ' + (i + 1) + ': ' : '';
       var nama = String(raw.nama === undefined || raw.nama === null ? '' : raw.nama).trim();
       if (!nama) galat.push({ produk: i, field: 'nama', pesan: awalan + 'Nama produk wajib diisi' });
+      var sumber = raw.sumberKubik === 'referensi' ? 'referensi' : 'dimensi';
       var v = {};
       FIELD_PRODUK.forEach(function (def) {
+        if (def.sumber && def.sumber !== sumber) return;
         var r = validasiAngka(raw[def.kunci], def, true);
         if (r.pesan) galat.push({ produk: i, field: def.kunci, pesan: awalan + r.pesan });
         v[def.kunci] = r.nilai;
       });
-      produk.push({ nama: nama, v: v });
+      var b = validasiAngka(raw.bonus, FIELD_BONUS, false);
+      if (b.pesan) galat.push({ produk: i, field: 'bonus', pesan: awalan + b.pesan });
+      v.bonus = b.nilai || NOL;
+      produk.push({ nama: nama, sumber: sumber, v: v });
     });
 
     var bulat = siapkanPembulatan(input.pembulatan, galat);
     if (galat.length) return { galat: galat };
 
-    var totalCtn = NOL, totalPcs = NOL, totalKubik = NOL, totalInvoice = NOL;
+    var totalCtn = NOL, totalBonus = NOL, totalPcs = NOL, totalKubik = NOL, totalInvoice = NOL;
     produk = produk.map(function (p) {
       var v = p.v;
-      var kubikCtn = v.panjang.times(v.lebar).times(v.tinggi).div(SEJUTA);
-      var kubik = kubikCtn.times(v.ctn);
+      var kubikCtn = p.sumber === 'referensi'
+        ? v.refM3.div(v.refCtn)
+        : v.panjang.times(v.lebar).times(v.tinggi).div(SEJUTA);
+      var ctn = v.ctn.plus(v.bonus);
+      var kubik = kubikCtn.times(ctn);
       var invoice = v.modal.times(v.ctn);
-      var pcs = v.ctn.times(v.isi);
-      totalCtn = totalCtn.plus(v.ctn);
+      var pcs = ctn.times(v.isi);
+      var efektif = modalEfektif(v.modal, v.ctn, v.bonus);
+      totalCtn = totalCtn.plus(ctn);
+      totalBonus = totalBonus.plus(v.bonus);
       totalPcs = totalPcs.plus(pcs);
       totalKubik = totalKubik.plus(kubik);
       totalInvoice = totalInvoice.plus(invoice);
       return {
-        nama: p.nama, ctn: v.ctn, isi: v.isi, panjang: v.panjang, lebar: v.lebar, tinggi: v.tinggi,
-        modalCtn: v.modal, modalPcs: v.modal.div(v.isi),
+        nama: p.nama, sumberKubik: p.sumber,
+        ctn: ctn, ctnBayar: v.ctn, bonus: v.bonus, isi: v.isi,
+        panjang: v.panjang || null, lebar: v.lebar || null, tinggi: v.tinggi || null,
+        refCtn: v.refCtn || null, refM3: v.refM3 || null,
+        hargaBeliCtn: v.modal,
+        modalCtn: efektif, modalPcs: efektif.div(v.isi),
         kubikCtn: kubikCtn, kubik: kubik, invoice: invoice, pcs: pcs
       };
     });
@@ -353,6 +381,7 @@
         banyakProduk: banyak,
         produk: produk,
         totalCtn: totalCtn,
+        totalBonus: totalBonus,
         totalPcs: totalPcs,
         kubikAktual: totalKubik,
         kubikDitagih: kubikDitagih,
@@ -382,16 +411,21 @@
     if (inv.pesan) galat.push({ field: 'invoice', pesan: inv.pesan });
     var opsional = {};
     FIELD_PRODUK.forEach(function (def) {
-      if (def.kunci === 'panjang' || def.kunci === 'lebar' || def.kunci === 'tinggi') return;
+      if (def.sumber) return;
       var r = validasiAngka(k[def.kunci], def, false);
       if (r.pesan) galat.push({ field: def.kunci, pesan: r.pesan });
       opsional[def.kunci] = r.nilai;
     });
+    var bonusV = validasiAngka(k.bonus, FIELD_BONUS, false);
+    if (bonusV.pesan) galat.push({ field: 'bonus', pesan: bonusV.pesan });
     var bulat = siapkanPembulatan(input.pembulatan, galat);
     if (galat.length) return { galat: galat };
 
     var nama = String(k.nama === undefined || k.nama === null ? '' : k.nama).trim();
     var ctn = opsional.ctn, isi = opsional.isi, modal = opsional.modal;
+    var bonus = bonusV.nilai || NOL;
+    // ctn = CTN dibayar; ctnTotal = dibayar + bonus (yang dikirim).
+    var ctnTotal = ctn ? ctn.plus(bonus) : null;
 
     var invoice = null, sumberInvoice = null;
     if (inv.nilai !== null) {
@@ -414,13 +448,18 @@
       if (modal === null) kurang.push('modal per CTN');
       pesan.push('HPP belum dihitung: isi ' + gabungDaftar(kurang) + '.');
     }
-    if (sumberInvoice === 'input' && ctn && modal !== null && !modal.times(ctn).eq(invoice)) {
+    if (!bonus.isZero() && ctn === null) {
+      pesan.push('CTN bonus diabaikan karena jumlah CTN belum diisi.');
+    }
+    if (sumberInvoice === 'input' && ctn && modal !== null &&
+        !modal.times(ctn).toDecimalPlaces(0).eq(invoice.toDecimalPlaces(0))) {
       pesan.push('Nilai invoice yang diisi (' + formatRp(invoice) + ') berbeda dengan modal per CTN × jumlah CTN (' +
         formatRp(modal.times(ctn)) + '). Perhitungan memakai nilai invoice yang diisi.');
     }
 
     var kubikDitagih = terapkanPembulatan(kubik.nilai, bulat);
-    var pcs = bisaHpp ? ctn.times(isi) : null;
+    var pcs = bisaHpp ? ctnTotal.times(isi) : null;
+    var efektif = bisaHpp ? modalEfektif(modal, ctn, bonus) : null;
 
     var metode = tarif.metode.map(function (m) {
       var ongkos = kubikDitagih.times(m.tarifPerM3);
@@ -435,9 +474,9 @@
         tambahanCtn: null, tambahanPcs: null, hppCtn: null, hppPcs: null
       };
       if (bisaHpp && total !== null) {
-        r.tambahanCtn = total.div(ctn);
+        r.tambahanCtn = total.div(ctnTotal);
         r.tambahanPcs = total.div(pcs);
-        r.hppCtn = modal.plus(r.tambahanCtn);
+        r.hppCtn = efektif.plus(r.tambahanCtn);
         r.hppPcs = r.hppCtn.div(isi);
       }
       return r;
@@ -453,8 +492,9 @@
         kubikDitagih: kubikDitagih,
         dibulatkan: bulat.aktif && !kubikDitagih.eq(kubik.nilai),
         pembulatan: bulat,
-        totalCtn: ctn, totalPcs: pcs, isi: isi,
-        modalCtn: modal, modalPcs: bisaHpp ? modal.div(isi) : null,
+        totalCtn: ctnTotal, totalBonus: ctn ? bonus : NOL, ctnBayar: ctn, totalPcs: pcs, isi: isi,
+        hargaBeliCtn: modal,
+        modalCtn: efektif, modalPcs: bisaHpp ? efektif.div(isi) : null,
         totalInvoice: invoice, sumberInvoice: sumberInvoice,
         metode: metode,
         perbandingan: bandingkan(metode, function (m) { return adaTotal ? m.total : m.subtotal; }),

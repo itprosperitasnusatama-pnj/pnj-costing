@@ -26,12 +26,15 @@
 
   var FIELD_PRODUK = [
     { k: 'nama', label: 'Nama produk', tipe: 'teks', kelas: 'full', ph: 'mis. DaVinci Vanilla' },
-    { k: 'ctn', label: 'Jumlah CTN', satuan: 'CTN', mode: 'numeric', ph: '50' },
+    { k: 'ctn', label: 'Jumlah CTN dibeli', satuan: 'CTN', mode: 'numeric', ph: '50' },
+    { k: 'bonus', label: 'CTN bonus <small>(gratis)</small>', satuan: 'CTN', mode: 'numeric', ph: '0' },
     { k: 'isi', label: 'Isi per CTN', satuan: 'PCS', mode: 'numeric', ph: '12' },
-    { k: 'panjang', label: 'Panjang', satuan: 'cm', mode: 'decimal', ph: '29', grup: 'dimensi' },
-    { k: 'lebar', label: 'Lebar', satuan: 'cm', mode: 'decimal', ph: '23', grup: 'dimensi' },
-    { k: 'tinggi', label: 'Tinggi', satuan: 'cm', mode: 'decimal', ph: '30', grup: 'dimensi' },
-    { k: 'modal', label: 'Modal per CTN', rp: true, kelas: 'full', mode: 'decimal', ph: '1.054.000' }
+    { k: 'modal', label: 'Modal per CTN', rp: true, mode: 'decimal', ph: '1.054.000' },
+    { k: 'panjang', label: 'Panjang', satuan: 'cm', mode: 'decimal', ph: '29' },
+    { k: 'lebar', label: 'Lebar', satuan: 'cm', mode: 'decimal', ph: '23' },
+    { k: 'tinggi', label: 'Tinggi', satuan: 'cm', mode: 'decimal', ph: '30' },
+    { k: 'refCtn', label: 'Jumlah CTN', satuan: 'CTN', mode: 'numeric', ph: '315' },
+    { k: 'refM3', label: 'Kubikasi', satuan: 'm³', mode: 'decimal', ph: '2,95' }
   ];
 
   var state = {
@@ -160,22 +163,36 @@
     var el = document.createElement('div');
     el.className = 'produk';
     el.dataset.id = String(no);
-    var biasa = FIELD_PRODUK.filter(function (f) { return f.grup !== 'dimensi'; });
-    var dimensi = FIELD_PRODUK.filter(function (f) { return f.grup === 'dimensi'; });
+    var f = function (k) { return FIELD_PRODUK.filter(function (x) { return x.k === k; })[0]; };
     var p = 'p' + no + '-';
+    var sumber = data.sumberKubik === 'referensi' ? 'referensi' : 'dimensi';
+    var grup = 'sumber-' + no;
     el.innerHTML =
       '<div class="produk-head"><b class="produk-judul">Produk</b>' +
       '<button type="button" class="btn danger small btn-hapus" aria-label="Hapus produk">Hapus</button></div>' +
       '<div class="grid2">' +
-      htmlField(biasa[0], p + 'nama', data.nama) +
-      htmlField(biasa[1], p + 'ctn', data.ctn) +
-      htmlField(biasa[2], p + 'isi', data.isi) +
-      '<div class="field full"><span class="lbl">Ukuran karton (P × L × T)</span><div class="grid3">' +
-      dimensi.map(function (f) { return htmlField(f, p + f.k, data[f.k]); }).join('') +
+      htmlField(f('nama'), p + 'nama', data.nama) +
+      htmlField(f('ctn'), p + 'ctn', data.ctn) +
+      htmlField(f('bonus'), p + 'bonus', data.bonus) +
+      htmlField(f('isi'), p + 'isi', data.isi) +
+      htmlField(f('modal'), p + 'modal', data.modal) +
+      '<div class="field full"><span class="lbl">Kubikasi dihitung dari</span><div class="radio-row" style="margin-top:0">' +
+      '<label><input type="radio" name="' + grup + '" data-sumber value="dimensi"' + (sumber === 'dimensi' ? ' checked' : '') + '> Ukuran karton</label>' +
+      '<label><input type="radio" name="' + grup + '" data-sumber value="referensi"' + (sumber === 'referensi' ? ' checked' : '') + '> Data invoice sebelumnya</label>' +
       '</div></div>' +
-      htmlField(biasa[3], p + 'modal', data.modal) +
-      '</div><div class="kubik-info" aria-live="polite"></div>';
+      '<div class="field full" data-grup="dimensi"><span class="lbl">Ukuran karton (P × L × T)</span><div class="grid3">' +
+      ['panjang', 'lebar', 'tinggi'].map(function (k) { return htmlField(f(k), p + k, data[k]); }).join('') +
+      '</div></div>' +
+      '<div class="field full" data-grup="referensi"><span class="lbl">Dari invoice sebelumnya: … CTN = … m³</span><div class="grid2">' +
+      ['refCtn', 'refM3'].map(function (k) { return htmlField(f(k), p + k, data[k]); }).join('') +
+      '</div></div>' +
+      '</div><p class="hint">CTN bonus: barang gratis (mis. promo beli 20 gratis 1). Ikut dikirim dan dihitung kubikasinya, tapi tidak ikut nilai invoice.</p>' +
+      '<div class="kubik-info" aria-live="polite"></div>';
     $('daftar-produk').appendChild(el);
+    aturSumber(el);
+    Array.prototype.forEach.call(el.querySelectorAll('[data-sumber]'), function (r) {
+      r.addEventListener('change', function () { aturSumber(el); perbaruiInfoKubik(el); });
+    });
     el.querySelector('.btn-hapus').addEventListener('click', function () {
       el.remove();
       perbaruiJudulProduk();
@@ -200,22 +217,46 @@
     $('opsi-alokasi').hidden = daftar.length < 2;
   }
 
+  function sumberProduk(el) {
+    var r = el.querySelector('[data-sumber]:checked');
+    return r && r.value === 'referensi' ? 'referensi' : 'dimensi';
+  }
+
+  function aturSumber(el) {
+    var s = sumberProduk(el);
+    Array.prototype.forEach.call(el.querySelectorAll('[data-grup]'), function (g) {
+      g.hidden = g.dataset.grup !== s;
+    });
+  }
+
   function perbaruiInfoKubik(el) {
-    var ambil = function (k) { return H.parseAngka(el.querySelector('[data-f="' + k + '"]').value); };
-    var p = ambil('panjang'), l = ambil('lebar'), t = ambil('tinggi'), c = ambil('ctn');
+    var ambil = function (k) {
+      var r = H.parseAngka(el.querySelector('[data-f="' + k + '"]').value);
+      return r.status === 'ok' && r.nilai.gt(0) ? r.nilai : null;
+    };
     var info = el.querySelector('.kubik-info');
-    if (p.status === 'ok' && l.status === 'ok' && t.status === 'ok' && p.nilai.gt(0) && l.nilai.gt(0) && t.nilai.gt(0)) {
-      var perCtn = p.nilai.times(l.nilai).times(t.nilai).div(1000000);
-      var teks = 'Kubikasi per CTN: <b class="num">' + H.formatM3(perCtn) + '</b>';
-      if (c.status === 'ok' && c.nilai.gt(0)) teks += ' · total <b class="num">' + H.formatM3(perCtn.times(c.nilai)) + '</b>';
-      info.innerHTML = teks;
+    var perCtn = null;
+    if (sumberProduk(el) === 'referensi') {
+      var rc = ambil('refCtn'), rm = ambil('refM3');
+      if (rc && rm) perCtn = rm.div(rc);
     } else {
-      info.textContent = '';
+      var p = ambil('panjang'), l = ambil('lebar'), t = ambil('tinggi');
+      if (p && l && t) perCtn = p.times(l).times(t).div(1000000);
     }
+    if (!perCtn) { info.textContent = ''; return; }
+    var c = ambil('ctn');
+    var bonusR = H.parseAngka(el.querySelector('[data-f="bonus"]').value);
+    var bonus = bonusR.status === 'ok' && bonusR.nilai.gte(0) ? bonusR.nilai : null;
+    var teks = 'Kubikasi per CTN: <b class="num">' + H.formatM3(perCtn) + '</b>';
+    if (c) {
+      var total = bonus ? c.plus(bonus) : c;
+      teks += ' · total ' + H.formatAngka(total, 0) + ' CTN <b class="num">' + H.formatM3(perCtn.times(total)) + '</b>';
+    }
+    info.innerHTML = teks;
   }
 
   function dataProduk(el) {
-    var d = {};
+    var d = { sumberKubik: sumberProduk(el) };
     FIELD_PRODUK.forEach(function (f) { d[f.k] = el.querySelector('[data-f="' + f.k + '"]').value; });
     return d;
   }
@@ -419,11 +460,30 @@
     return '<ul class="catatan">' + c.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
   }
 
+  function adaBonus(x) { return !!(x && x.bonus !== undefined ? x.bonus && !x.bonus.isZero() : x.totalBonus && !x.totalBonus.isZero()); }
+
+  function teksSumberKubik(p) {
+    if (p.sumberKubik === 'referensi') return 'invoice ' + H.formatAngka(p.refCtn, 0) + ' CTN = ' + H.formatInput(p.refM3) + ' m³';
+    return H.formatInput(p.panjang) + ' × ' + H.formatInput(p.lebar) + ' × ' + H.formatInput(p.tinggi) + ' cm';
+  }
+
+  function barisModal(x, rp, n, b) {
+    if (adaBonus(x)) {
+      b.push(barisTabel('Harga beli per CTN', sama(x.hargaBeliCtn, rp, n)));
+      b.push(barisTabel('Modal efektif per CTN <small class="muted">(termasuk bonus)</small>', sama(x.modalCtn, rp, n)));
+      b.push(barisTabel('Modal efektif per PCS', sama(x.modalPcs, rp, n)));
+    } else {
+      b.push(barisTabel('Modal awal per CTN', sama(x.modalCtn, rp, n)));
+      b.push(barisTabel('Modal awal per PCS', sama(x.modalPcs, rp, n)));
+    }
+  }
+
   function renderDetail(h) {
     var n = h.metode.length;
     var rp = H.formatRp, pct = H.formatPersen, m3 = H.formatM3, ang = function (x) { return H.formatAngka(x, 0); };
     var b = [];
     b.push(barisTabel('Total jumlah CTN', sama(h.totalCtn, ang, n)));
+    if (adaBonus(h)) b.push(barisTabel('di antaranya CTN bonus', sama(h.totalBonus, ang, n)));
     b.push(barisTabel('Total jumlah PCS', sama(h.totalPcs, ang, n)));
     b.push(barisTabel(h.dibulatkan ? 'Total kubikasi (aktual)' : 'Total kubikasi', sama(h.kubikAktual, m3, n)));
     if (h.dibulatkan) b.push(barisTabel('Kubikasi ditagih', sama(h.kubikDitagih, m3, n)));
@@ -435,8 +495,7 @@
 
     if (!h.banyakProduk) {
       var p = h.produk[0];
-      b.push(barisTabel('Modal awal per CTN', sama(p.modalCtn, rp, n)));
-      b.push(barisTabel('Modal awal per PCS', sama(p.modalPcs, rp, n)));
+      barisModal(p, rp, n, b);
       b.push(barisTabel('Tambahan biaya per CTN', selMetode(h, function (m) { return m.produk[0].tambahanCtn; }, rp)));
       b.push(barisTabel('Tambahan biaya per PCS', selMetode(h, function (m) { return m.produk[0].tambahanPcs; }, rp)));
       b.push(barisTabel('HPP akhir per CTN', selMetode(h, function (m) { return m.produk[0].hppCtn; }, rp), 'tebal'));
@@ -451,11 +510,10 @@
     if (h.banyakProduk) {
       var bp = [];
       h.produk.forEach(function (p, i) {
-        bp.push('<tr class="sub"><td colspan="' + (n + 1) + '">' + esc(p.nama) + ' · ' + ang(p.ctn) + ' CTN × ' + ang(p.isi) +
+        bp.push('<tr class="sub"><td colspan="' + (n + 1) + '">' + esc(p.nama) + ' · ' + ang(p.ctn) + ' CTN' + (adaBonus(p) ? ' (bonus ' + ang(p.bonus) + ')' : '') + ' × ' + ang(p.isi) +
           ' PCS · ' + m3(p.kubik) + ' · ' + rp(p.invoice) + '</td></tr>');
         bp.push(barisTabel('Alokasi biaya pengiriman', selMetode(h, function (m) { return m.produk[i].biaya; }, rp)));
-        bp.push(barisTabel('Modal awal per CTN', sama(p.modalCtn, rp, n)));
-        bp.push(barisTabel('Modal awal per PCS', sama(p.modalPcs, rp, n)));
+        barisModal(p, rp, n, bp);
         bp.push(barisTabel('Tambahan biaya per CTN', selMetode(h, function (m) { return m.produk[i].tambahanCtn; }, rp)));
         bp.push(barisTabel('Tambahan biaya per PCS', selMetode(h, function (m) { return m.produk[i].tambahanPcs; }, rp)));
         bp.push(barisTabel('HPP akhir per CTN', selMetode(h, function (m) { return m.produk[i].hppCtn; }, rp), 'tebal'));
@@ -474,6 +532,7 @@
     var rp = H.formatRp, pct = H.formatPersen, m3 = H.formatM3, ang = function (x) { return H.formatAngka(x, 0); };
     var b = [];
     if (h.totalCtn) b.push(barisTabel('Total jumlah CTN', sama(h.totalCtn, ang, n)));
+    if (h.totalCtn && adaBonus(h)) b.push(barisTabel('di antaranya CTN bonus', sama(h.totalBonus, ang, n)));
     if (h.totalPcs) b.push(barisTabel('Total jumlah PCS', sama(h.totalPcs, ang, n)));
     b.push(barisTabel(h.dibulatkan ? 'Total kubikasi (aktual)' : 'Total kubikasi', sama(h.kubikAktual, m3, n)));
     if (h.dibulatkan) b.push(barisTabel('Kubikasi ditagih', sama(h.kubikDitagih, m3, n)));
@@ -487,8 +546,7 @@
       b.push(barisTabel('Subtotal (tanpa asuransi)', selMetode(h, function (m) { return m.subtotal; }, rp), 'tebal'));
     }
     if (h.lengkap.hpp) {
-      b.push(barisTabel('Modal awal per CTN', sama(h.modalCtn, rp, n)));
-      b.push(barisTabel('Modal awal per PCS', sama(h.modalPcs, rp, n)));
+      barisModal({ totalBonus: h.totalBonus, hargaBeliCtn: h.hargaBeliCtn, modalCtn: h.modalCtn, modalPcs: h.modalPcs }, rp, n, b);
       b.push(barisTabel('Tambahan biaya per CTN', selMetode(h, function (m) { return m.tambahanCtn; }, rp)));
       b.push(barisTabel('Tambahan biaya per PCS', selMetode(h, function (m) { return m.tambahanPcs; }, rp)));
       b.push(barisTabel('HPP akhir per CTN', selMetode(h, function (m) { return m.hppCtn; }, rp), 'tebal'));
@@ -518,10 +576,10 @@
     var rp = H.formatRp, ang = function (x) { return H.formatAngka(x, 0); }, num = function (x) { return H.formatInput(x); };
     var html;
     if (h.mode === 'detail') {
-      html = '<table><thead><tr><th>Produk</th><th>CTN</th><th>Isi/CTN</th><th>P × L × T (cm)</th><th>Modal/CTN</th></tr></thead><tbody>' +
+      html = '<table><thead><tr><th>Produk</th><th>CTN dibeli</th><th>Bonus</th><th>Isi/CTN</th><th>Kubikasi dari</th><th>Modal/CTN</th></tr></thead><tbody>' +
         h.produk.map(function (p) {
-          return '<tr><td>' + esc(p.nama) + '</td><td>' + ang(p.ctn) + '</td><td>' + ang(p.isi) + '</td><td>' +
-            num(p.panjang) + ' × ' + num(p.lebar) + ' × ' + num(p.tinggi) + '</td><td>' + rp(p.modalCtn) + '</td></tr>';
+          return '<tr><td>' + esc(p.nama) + '</td><td>' + ang(p.ctnBayar) + '</td><td>' + ang(p.bonus) + '</td><td>' + ang(p.isi) + '</td><td>' +
+            esc(teksSumberKubik(p)) + '</td><td>' + rp(p.hargaBeliCtn) + '</td></tr>';
         }).join('') + '</tbody></table>';
     } else {
       html = '<p>Input total kubikasi: ' + H.formatM3(h.kubikAktual) +
@@ -636,16 +694,16 @@
 
       // Data input
       if (h.mode === 'detail') {
-        var kepalaIn = ws.addRow(['Produk', 'Jumlah CTN', 'Isi per CTN', 'P × L × T (cm)', 'Modal per CTN']);
+        var kepalaIn = ws.addRow(['Produk', 'CTN dibeli', 'CTN bonus', 'Kubikasi dari', 'Modal per CTN', 'Isi per CTN']);
         kepalaIn.font = { bold: true };
-        if (ws.getColumn(4).width < 20) ws.getColumn(4).width = 20;
+        if (ws.getColumn(4).width < 28) ws.getColumn(4).width = 28;
         if (ws.getColumn(5).width < 20) ws.getColumn(5).width = 20;
         h.produk.forEach(function (p) {
-          var r = ws.addRow([p.nama, nilaiExcel(p.ctn), nilaiExcel(p.isi),
-            H.formatInput(p.panjang) + ' × ' + H.formatInput(p.lebar) + ' × ' + H.formatInput(p.tinggi), nilaiExcel(p.modalCtn)]);
+          var r = ws.addRow([p.nama, nilaiExcel(p.ctnBayar), nilaiExcel(p.bonus), teksSumberKubik(p), nilaiExcel(p.hargaBeliCtn), nilaiExcel(p.isi)]);
           r.getCell(2).numFmt = FMT.int;
           r.getCell(3).numFmt = FMT.int;
           r.getCell(5).numFmt = FMT.rp;
+          r.getCell(6).numFmt = FMT.int;
         });
       } else {
         var rIn = ws.addRow(['Input total kubikasi', nilaiExcel(h.kubikAktual)]);
@@ -678,6 +736,7 @@
       var tetap = function (v) { return function () { return v; }; };
 
       if (h.totalCtn) baris('Total jumlah CTN', tetap(h.totalCtn), FMT.int);
+      if (h.totalCtn && adaBonus(h)) baris('di antaranya CTN bonus', tetap(h.totalBonus), FMT.int);
       if (h.totalPcs) baris('Total jumlah PCS', tetap(h.totalPcs), FMT.int);
       baris(h.dibulatkan ? 'Total kubikasi (aktual)' : 'Total kubikasi', tetap(h.kubikAktual), FMT.m3);
       if (h.dibulatkan) baris('Kubikasi ditagih', tetap(h.kubikDitagih), FMT.m3);
@@ -693,15 +752,17 @@
 
       if (h.mode === 'detail' && !h.banyakProduk) {
         var p0 = h.produk[0];
-        baris('Modal awal per CTN', tetap(p0.modalCtn), FMT.rp);
-        baris('Modal awal per PCS', tetap(p0.modalPcs), FMT.rp);
+        if (adaBonus(p0)) baris('Harga beli per CTN', tetap(p0.hargaBeliCtn), FMT.rp);
+        baris(adaBonus(p0) ? 'Modal efektif per CTN (termasuk bonus)' : 'Modal awal per CTN', tetap(p0.modalCtn), FMT.rp);
+        baris(adaBonus(p0) ? 'Modal efektif per PCS' : 'Modal awal per PCS', tetap(p0.modalPcs), FMT.rp);
         baris('Tambahan biaya per CTN', function (m) { return m.produk[0].tambahanCtn; }, FMT.rp);
         baris('Tambahan biaya per PCS', function (m) { return m.produk[0].tambahanPcs; }, FMT.rp);
         baris('HPP akhir per CTN', function (m) { return m.produk[0].hppCtn; }, FMT.rp, true);
         baris('HPP akhir per PCS', function (m) { return m.produk[0].hppPcs; }, FMT.rp, true);
       } else if (h.mode === 'kubikasi' && h.lengkap.hpp) {
-        baris('Modal awal per CTN', tetap(h.modalCtn), FMT.rp);
-        baris('Modal awal per PCS', tetap(h.modalPcs), FMT.rp);
+        if (adaBonus(h)) baris('Harga beli per CTN', tetap(h.hargaBeliCtn), FMT.rp);
+        baris(adaBonus(h) ? 'Modal efektif per CTN (termasuk bonus)' : 'Modal awal per CTN', tetap(h.modalCtn), FMT.rp);
+        baris(adaBonus(h) ? 'Modal efektif per PCS' : 'Modal awal per PCS', tetap(h.modalPcs), FMT.rp);
         baris('Tambahan biaya per CTN', function (m) { return m.tambahanCtn; }, FMT.rp);
         baris('Tambahan biaya per PCS', function (m) { return m.tambahanPcs; }, FMT.rp);
         baris('HPP akhir per CTN', function (m) { return m.hppCtn; }, FMT.rp, true);
@@ -726,7 +787,7 @@
         var wp = wb.addWorksheet('Per Produk');
         wp.columns = [{ width: 28 }, { width: 18 }, { width: 18 }].concat(
           h.metode.reduce(function (a) { return a.concat([{ width: 18 }, { width: 18 }, { width: 18 }, { width: 14 }]); }, []));
-        var kp = ['Produk', 'Modal per CTN', 'Modal per PCS'];
+        var kp = ['Produk', 'Modal efektif per CTN', 'Modal efektif per PCS'];
         h.metode.forEach(function (m) {
           kp.push(m.label + ': alokasi biaya', m.label + ': HPP/CTN', m.label + ': HPP/PCS', m.label + ': kenaikan');
         });

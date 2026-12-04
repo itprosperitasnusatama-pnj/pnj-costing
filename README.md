@@ -14,6 +14,11 @@ cukup GitHub Pages (atau buka lewat web server apa pun).
 - **Detail produk**: jumlah CTN, isi per CTN, ukuran karton, modal per CTN.
   Bisa satu atau **banyak produk** dalam satu pengiriman; biaya dokumen dan
   asuransi dialokasikan menurut kubikasi atau nilai invoice (bisa dipilih).
+- **CTN bonus (gratis)**, mis. promo beli 20 gratis 1: ikut dikirim dan dihitung
+  kubikasinya, tidak ikut nilai invoice. HPP memakai modal efektif
+  = (modal per CTN × CTN dibeli) ÷ (CTN dibeli + CTN bonus).
+- Kubikasi dari **ukuran karton** atau dari **data invoice sebelumnya**
+  (mis. 315 CTN = 2,95 m³, lalu diskalakan ke jumlah CTN yang dikirim).
 - **Total kubikasi saja**: ongkos dan dokumen langsung dihitung; asuransi
   muncul jika nilai invoice diisi; HPP muncul jika jumlah CTN, isi per CTN dan
   modal per CTN diisi. Halaman menyebut data apa yang masih kurang.
@@ -48,6 +53,7 @@ node tes/uji.js --verbose  # setiap pengecekan
 ```
 
 Uji mencakup semua data uji di spesifikasi (kasus 1–3 dan kasus validasi),
+kasus nyata Ovomaltine (500 CTN; 500 + 25 bonus dengan kubikasi dari invoice),
 parsing angka, aturan asuransi, pembulatan kubikasi, dan banyak produk.
 
 ## Struktur
